@@ -46,7 +46,7 @@
     position:sticky; top:0; z-index:5; border-bottom:1px solid var(--border);
   }
   .tab{
-    flex:1; text-align:center; padding:9px 2px; border-radius:10px; font-size:12.5px; font-weight:600;
+    flex:1; text-align:center; padding:9px 4px; border-radius:10px; font-size:13.5px; font-weight:600;
     background:var(--card); border:1px solid var(--border); color:var(--muted); cursor:pointer; user-select:none;
   }
   .tab.active{background:var(--green); color:#fff; border-color:var(--green);}
@@ -99,24 +99,6 @@
   .sub .box{width:18px; height:18px; flex-basis:18px;}
   .sub .txt{font-size:13px;}
 
-  .xitem{
-    display:flex; align-items:center; justify-content:space-between; gap:10px;
-    background:var(--card); border:1px solid var(--border); border-radius:10px;
-    padding:9px 10px 9px 12px; margin-bottom:6px; cursor:pointer;
-  }
-  .xitem .txt{font-size:13.5px; line-height:1.35;}
-  .xbox{
-    flex:0 0 26px; width:26px; height:26px; border-radius:8px; border:2px solid var(--border);
-    display:flex; align-items:center; justify-content:center; font-size:14px; font-weight:800; color:var(--border);
-  }
-  .xitem.marked{background:#fdeceb; border-color:var(--red);}
-  .xitem.marked .txt{color:var(--red); font-weight:700;}
-  .xitem.marked .xbox{background:var(--red); border-color:var(--red); color:#fff;}
-  @media (prefers-color-scheme: dark){
-    :root:not([data-theme="light"]) .xitem.marked{background:#3a1414;}
-  }
-  :root[data-theme="dark"] .xitem.marked{background:#3a1414;}
-
   footer.bar{
     position:fixed; left:0; right:0; bottom:0; background:var(--bg); border-top:1px solid var(--border);
     padding:10px 14px calc(10px + env(safe-area-inset-bottom, 0px));
@@ -149,6 +131,15 @@
   .hist-sub{font-size:12px; color:var(--muted);}
   .empty{text-align:center; color:var(--muted); font-size:13.5px; padding:30px 10px;}
   .loading{text-align:center; color:var(--muted); font-size:13px; padding:20px;}
+
+  /* ---- Tab "Zeiten" (Arbeitszeiten, eingebettet) ---- */
+  body.on-times{padding-bottom:0;}
+  #view-times .times-open{text-align:right; margin:0 0 6px;}
+  #view-times .times-open a{font-size:12.5px; font-weight:600; color:var(--green); text-decoration:none;}
+  #timesFrame{
+    display:block; width:100%; border:0; background:var(--bg);
+    height:calc(100vh - 200px); height:calc(100dvh - 200px); min-height:420px;
+  }
 </style>
 </head>
 <body>
@@ -162,8 +153,8 @@
 <div class="tabs">
   <div class="tab active" data-tab="opening">Öffnung</div>
   <div class="tab" data-tab="closing">Schließung</div>
-  <div class="tab" data-tab="einkauf">Einkauf</div>
   <div class="tab" data-tab="history">Verlauf</div>
+  <div class="tab" data-tab="times">Zeiten</div>
 </div>
 
 <main>
@@ -194,16 +185,13 @@
     <div id="sections-closing"></div>
   </div>
 
-  <div id="view-einkauf" class="view" style="display:none">
-    <div class="progress-wrap">
-      <div class="progress-txt" id="pct-einkauf" style="margin:0 auto;">0 Artikel ausgewählt</div>
-    </div>
-    <div class="note-banner">Auf ✕ tippen bei allem, was leer oder fast leer ist.</div>
-    <div id="sections-einkauf"></div>
-  </div>
-
   <div id="view-history" class="view" style="display:none">
     <div id="history-list"><div class="loading">Lade Verlauf…</div></div>
+  </div>
+
+  <div id="view-times" class="view" style="display:none">
+    <div class="times-open"><a href="/zeiten" target="_blank" rel="noopener">In eigenem Fenster öffnen ↗</a></div>
+    <iframe id="timesFrame" title="Arbeitszeiten" allow="clipboard-write"></iframe>
   </div>
 
 </main>
@@ -317,79 +305,6 @@ const CLOSING = [
 const SHIFT_DATA = { opening: OPENING, closing: CLOSING };
 const SHIFT_LABEL = { opening: "Öffnung", closing: "Schließung" };
 
-// ---------- Einkaufsliste ----------
-const EINKAUF = [
-  { title:"Eis – Original Italienisches Eis", items:[
-    "Vanille","Schokolade","Haselnuss","Stracciatella","Malaga","Joghurt-Rote Grütze","Pistazie","Tiramisú",
-    "Cappuccino","Walnuss","Schoko-Mint","Azzurro","Amarena-Kirsch","Eierpunsch/Zabaglione","Rochée","Cocos Cabana",
-    "Frozen Yogurt","Joghurt-Mango","American Cookie","Kinder Schokolade","Bunte Schokolinsen",
-    "Griechischer Joghurt mit Honig & Walnüssen","Sanddorn-Creme","Salted Caramel","Cioccolata Nera","La Pulcinella",
-    "Waldmeister","Zitrone Sorbet","Erdbeere Sorbet","Heidelbeere Sorbet","Banane Sorbet","Melone Sorbet",
-    "Mango Sorbet","Himbeere Sorbet","Drachenfrucht","Wassermelone Sorbet"
-  ]},
-  { title:"Servierfertige Eisdesserts", items:[
-    "Tartufo Classico","Tartufo Limoncello","Orange","Kokosnuss"
-  ]},
-  { title:"Tiefkühlware & Smoothies", items:[
-    "Erdbeeren, tiefgekühlt","Erdbeere-Banane","Erdbeere-Himbeere-Brombeere","Mango-Melone-Ananas-Kiwi","Papaya-Mango-Ananas"
-  ]},
-  { title:"Waffeln", items:[
-    "Knusperhörnchen spez.","Chianti","Roma schlanke Tüte „Sella"+String.fromCharCode(8221),"Wundertüte",
-    "Rundwaffeln/Crossis","Waffeleisbecher 150ml","Waffeleisbecher 250ml","Fächerwaffel"
-  ]},
-  { title:"Dekoration", items:[
-    "Schokoladenraspeln dunkel","Schokoladenraspeln weiß","Amarettini-Plätzchen","Walnüsse, karamellisiert",
-    "Haselnüsse, geröstet, gehackt","Amarena-Kirschen Giuso","Cookie Chunks","Zuckerstreusel bunt",
-    "Dubai Engelshaar geröstet","Pistazien gehackt, geröstet"
-  ]},
-  { title:"Topping", items:[
-    "Topping Schokolade","Topping Caramel","Topping Mokka/Cappuccino","Topping Waldbeere","Topping Himbeere",
-    "Topping Kiwi","Topping Maracuja","Topping Erdbeere","Topping Pistazie","Topping Vanille","Topping Haselnuss"
-  ]},
-  { title:"Verpackungen & Zubehör", items:[
-    "Bio-Eisbecher 160ml","Bio-Eisbecher 260ml","Bio-Eisbecher 340ml","Bio-Eisbecher 500ml","Bio-Eislöffel, weiß",
-    "Portionierer Brunner 40er","Portionierer Brunner 50er","Inox Edelstahlbehälter","Papierrolle, neutral",
-    "Papier zum Einpacken","Teller zum Einpacken (klein)","Teller zum Einpacken (mittel)","Teller zum Einpacken (groß)",
-    "Küchenrolle","Servietten","Milchshake Becher","Strohhalme","Kaffee Becher to Go"
-  ]},
-  { title:"Piccoli Zubehör", items:[
-    "Servietten „Piccoli"+String.fromCharCode(8221),"Gutschein „Piccoli"+String.fromCharCode(8221),"Trinkbecher mit Deckel „Piccoli"+String.fromCharCode(8221)
-  ]},
-  { title:"Reinigungsmittel", items:[
-    "Sahneautomat-Reiniger „Mussana"+String.fromCharCode(8221),"Reinigung"
-  ]},
-  { title:"Kaltgetränke", items:[
-    "Coca-Cola","Coca-Cola light","Fanta","Sprite","San Pellegrino","Apfelschorle"
-  ]},
-  { title:"Caffee & Co.", items:[
-    "Caffee italiano","Cappuccino Original","Cappuccino mit Sahne","Espresso","Caffee Latte","Latte Macchiato",
-    "Glas Schwarzer Tee","Glas Früchte Tee","Kakao mit Milch & Sahne","Affogato"
-  ]},
-  { title:"Süßigkeiten & Kekse", items:[
-    "Giotto Kekse","Kinder-Riegel","Toffifee","Smarties","Schokomint","Roche","Gemischte Pralinen","Schoko Rollen",
-    "Kaffee Kekse","Lutscher/Lolli"
-  ]},
-  { title:"Frisches Obst", items:[
-    "Erdbeere","Banane","Kiwi","Orange","Zitrone","Melone","Trauben"
-  ]},
-  { title:"Milchprodukte & Kaffeezutaten", items:[
-    "Milch","Kaffee Sahne","Sahne für Eis","Joghurt","Kaffee für Eiscafe","Zucker klein","Zucker groß",
-    "Kakao Pulver","Kakao Getränk"
-  ]},
-  { title:"Säfte", items:[
-    "Apfelsaft 1 Liter","Orangen Saft 1 Liter"
-  ]},
-  { title:"Desserts & Saucen", items:[
-    "Apfelstrudel","Zimt","Sauer Kirschen","Rote Grütze","Dessert Sauce"
-  ]},
-];
-
-function slugItem(catIdx, name){
-  return 'e'+catIdx+'-'+name.toLowerCase().replace(/[äöüß„"]/g, c => ({ä:'ae',ö:'oe',ü:'ue',ß:'ss'}[c]||'')).replace(/[^a-z0-9]+/g,'-').replace(/(^-|-$)/g,'');
-}
-
-const einkaufState = {};
-
 // ---------- Status ----------
 const state = {
   opening: {},
@@ -472,59 +387,10 @@ function updateProgress(shift){
   document.getElementById('pct-'+shift).textContent = `${done} / ${ids.length}`;
 }
 
-// ---------- Einkaufsliste: Rendering ----------
-function renderEinkauf(){
-  const host = document.getElementById('sections-einkauf');
-  host.innerHTML = '';
-  EINKAUF.forEach((sec, catIdx) => {
-    const secEl = document.createElement('div');
-    secEl.className = 'section';
-    const h = document.createElement('h3');
-    h.textContent = sec.title;
-    secEl.appendChild(h);
-    sec.items.forEach(name => {
-      const id = slugItem(catIdx, name);
-      const row = document.createElement('div');
-      row.className = 'xitem' + (einkaufState[id] ? ' marked' : '');
-      row.dataset.id = id;
-      row.innerHTML = `<div class="txt">${name}</div><div class="xbox">✕</div>`;
-      row.addEventListener('click', () => toggleEinkauf(id, row));
-      secEl.appendChild(row);
-    });
-    host.appendChild(secEl);
-  });
-  updateEinkaufCount();
-}
-
-function toggleEinkauf(id, row){
-  einkaufState[id] = !einkaufState[id];
-  row.classList.toggle('marked', !!einkaufState[id]);
-  updateEinkaufCount();
-  saveLocal();
-  refreshSendLink();
-}
-
-function updateEinkaufCount(){
-  const n = Object.values(einkaufState).filter(Boolean).length;
-  document.getElementById('pct-einkauf').textContent = n === 0 ? '0 Artikel ausgewählt' : `${n} Artikel ausgewählt`;
-}
-
-function einkaufMarkedNames(){
-  const names = [];
-  EINKAUF.forEach((sec, catIdx) => {
-    sec.items.forEach(name => {
-      const id = slugItem(catIdx, name);
-      if (einkaufState[id]) names.push(name);
-    });
-  });
-  return names;
-}
-
 // ---------- Lokale Persistenz (pro Gerät, nur Komfort) ----------
 function saveLocal(){
   try{
     localStorage.setItem('piccoli_checklist_state', JSON.stringify(state));
-    localStorage.setItem('piccoli_einkauf_state', JSON.stringify(einkaufState));
     localStorage.setItem('piccoli_checklist_name_opening', document.getElementById('name-opening').value);
     localStorage.setItem('piccoli_checklist_name_closing', document.getElementById('name-closing').value);
   }catch(e){}
@@ -537,8 +403,6 @@ function loadLocal(){
       if (parsed.opening) Object.assign(state.opening, parsed.opening);
       if (parsed.closing) Object.assign(state.closing, parsed.closing);
     }
-    const rawE = localStorage.getItem('piccoli_einkauf_state');
-    if (rawE) Object.assign(einkaufState, JSON.parse(rawE));
     const no = localStorage.getItem('piccoli_checklist_name_opening');
     const nc = localStorage.getItem('piccoli_checklist_name_closing');
     if (no) document.getElementById('name-opening').value = no;
@@ -559,8 +423,6 @@ document.querySelectorAll('.tab').forEach(tab => {
     document.getElementById('actionBar').style.display = (target==='history') ? 'none' : 'flex';
     if (target === 'history') loadHistory();
     else refreshSendLink();
-    if (target === 'einkauf') document.getElementById('resetBtn').textContent = 'Alle abwählen';
-    else document.getElementById('resetBtn').textContent = 'Zurücksetzen';
   });
 });
 
@@ -575,14 +437,6 @@ function toast(msg){
 
 // ---------- Reset / Senden ----------
 document.getElementById('resetBtn').addEventListener('click', () => {
-  if (currentTab === 'einkauf'){
-    Object.keys(einkaufState).forEach(k => einkaufState[k] = false);
-    renderEinkauf();
-    saveLocal();
-    refreshSendLink();
-    toast('Alle Markierungen entfernt.');
-    return;
-  }
   const shift = currentTab === 'closing' ? 'closing' : 'opening';
   if (shift !== 'opening' && shift !== 'closing') return;
   state[shift] = {};
@@ -620,33 +474,8 @@ function buildWhatsAppMessage(shift, name, date, done, total, openItems){
 // Button ein ganz normaler, direkter Link-Klick ist (kein window.open
 // aus Skript-Code, das von manchen eingebetteten Ansichten blockiert wird).
 function refreshSendLink(){
-  const link = document.getElementById('sendBtn');
-
-  if (currentTab === 'einkauf'){
-    const marked = einkaufMarkedNames();
-    const lines = [];
-    lines.push('🛒 Piccoli – Einkaufsliste');
-    if (!marked.length){
-      lines.push('');
-      lines.push('(noch nichts markiert)');
-    } else {
-      EINKAUF.forEach((sec, catIdx) => {
-        const secMarked = sec.items.filter(name => einkaufState[slugItem(catIdx, name)]);
-        if (secMarked.length){
-          lines.push('');
-          lines.push(`${sec.title}:`);
-          secMarked.forEach(n => lines.push('• ' + n));
-        }
-      });
-    }
-    const message = lines.join('\n');
-    link.href = `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(message)}`;
-    link.classList.toggle('disabled', marked.length === 0);
-    link._pendingSave = null;
-    return;
-  }
-
   const shift = currentTab === 'closing' ? 'closing' : 'opening';
+  const link = document.getElementById('sendBtn');
   if (shift !== 'opening' && shift !== 'closing'){
     link.classList.add('disabled');
     return;
@@ -668,17 +497,6 @@ function refreshSendLink(){
 let dbNS = null;
 document.getElementById('sendBtn').addEventListener('click', (e) => {
   const link = e.currentTarget;
-
-  if (currentTab === 'einkauf'){
-    if (!einkaufMarkedNames().length){
-      e.preventDefault();
-      toast('Bitte zuerst mindestens einen Artikel markieren.');
-      return;
-    }
-    toast('WhatsApp wird geöffnet …');
-    return; // kein DB-Save nötig, Link ist schon aktuell
-  }
-
   const nameEl = document.getElementById('name-'+(currentTab === 'closing' ? 'closing' : 'opening'));
   if (!nameEl.value.trim()){
     e.preventDefault();
@@ -755,10 +573,26 @@ document.getElementById('date-closing').value = todayStr();
 loadLocal();
 renderShift('opening');
 renderShift('closing');
-renderEinkauf();
 refreshSendLink();
 </script>
 
+</script>
+<script>
+// ---------- Tab "Zeiten": Arbeitszeiten-App (liegt unter /zeiten) ----------
+// Lädt erst beim ersten Öffnen des Tabs; die Checkliste selbst bleibt unverändert.
+(function(){
+  var tab = document.querySelector('.tab[data-tab="times"]');
+  var frame = document.getElementById('timesFrame');
+  if (!tab || !frame) return;
+  tab.addEventListener('click', function(){
+    document.getElementById('actionBar').style.display = 'none';
+    document.body.classList.add('on-times');
+    if (!frame.getAttribute('src')) frame.setAttribute('src', '/zeiten');
+  });
+  document.querySelectorAll('.tab').forEach(function(t){
+    if (t !== tab) t.addEventListener('click', function(){ document.body.classList.remove('on-times'); });
+  });
+})();
 </script>
 </body>
 </html>
