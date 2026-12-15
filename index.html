@@ -156,7 +156,7 @@
   body.on-times{padding-bottom:0;}
   #view-times .times-open{text-align:right; margin:0 0 6px;}
   #view-times .times-open a{font-size:12.5px; font-weight:600; color:var(--green); text-decoration:none;}
-  #timesFrame{
+  #timesFrame, #kasseFrame{
     display:block; width:100%; border:0; background:var(--bg);
     height:calc(100vh - 200px); height:calc(100dvh - 200px); min-height:420px;
   }
@@ -176,6 +176,7 @@
   <div class="tab" data-tab="closing">Schließung</div>
   <div class="tab" data-tab="einkauf">Einkauf</div>
   <div class="tab" data-tab="history">Verlauf</div>
+  <div class="tab" data-tab="kasse" style="display:none">Kasse</div>
   <div class="tab" data-tab="times">Zeiten</div>
 </div>
 
@@ -217,6 +218,10 @@
 
   <div id="view-history" class="view" style="display:none">
     <div id="history-list"><div class="loading">Lade Verlauf…</div></div>
+  </div>
+
+  <div id="view-kasse" class="view" style="display:none">
+    <iframe id="kasseFrame" title="Kasse" allow="clipboard-write"></iframe>
   </div>
 
   <div id="view-times" class="view" style="display:none">
@@ -805,6 +810,22 @@ refreshSendLink();
 
 </script>
 <script>
+// ---------- Tab "Kasse" (nur Chef): Kassenbuch, Zählprotokoll, Tageseinnahmen ----------
+(function(){
+  var tab = document.querySelector('.tab[data-tab="kasse"]');
+  var frame = document.getElementById('kasseFrame');
+  if (!tab || !frame) return;
+  tab.addEventListener('click', function(){
+    document.getElementById('actionBar').style.display = 'none';
+    document.body.classList.add('on-times');
+    if (!frame.getAttribute('src')) frame.setAttribute('src', '/zeiten?kasse=1');
+  });
+  document.querySelectorAll('.tab').forEach(function(t){
+    if (t !== tab) t.addEventListener('click', function(){ if (t.dataset.tab !== 'times') document.body.classList.remove('on-times'); });
+  });
+})();
+</script>
+<script>
 // ---------- Tab "Zeiten": Arbeitszeiten-App (liegt unter /zeiten) ----------
 // Lädt erst beim ersten Öffnen des Tabs; die Checkliste selbst bleibt unverändert.
 (function(){
@@ -817,7 +838,7 @@ refreshSendLink();
     if (!frame.getAttribute('src')) frame.setAttribute('src', '/zeiten');
   });
   document.querySelectorAll('.tab').forEach(function(t){
-    if (t !== tab) t.addEventListener('click', function(){ document.body.classList.remove('on-times'); });
+    if (t !== tab) t.addEventListener('click', function(){ if (t.dataset.tab !== 'kasse') document.body.classList.remove('on-times'); });
   });
 })();
 </script>
@@ -844,6 +865,10 @@ refreshSendLink();
       ov.style.display = ok ? 'none' : 'flex';
       // Chef: Mengenfelder in der Einkaufsliste
       var adm = ok && e.data.role === 'admin';
+      // Chef: Tab "Kasse" statt "Verlauf"
+      var tk = document.querySelector('.tab[data-tab="kasse"]'), th = document.querySelector('.tab[data-tab="history"]');
+      if (tk) tk.style.display = adm ? '' : 'none';
+      if (th) th.style.display = adm ? 'none' : '';
       if (adm !== !!window.piccoliIsAdmin) { window.piccoliIsAdmin = adm; if (typeof renderEinkauf === 'function') renderEinkauf(); }
       // Mitarbeiter: Name oben automatisch eintragen (gesperrt). Der Chef kann frei tippen.
       if (ok && e.data.role !== 'admin' && e.data.name) {
