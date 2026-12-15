@@ -813,6 +813,15 @@ refreshSendLink();
     if (e.data.type === 'piccoli-gate') {
       var ok = !!e.data.ok;
       ov.style.display = ok ? 'none' : 'flex';
+      // Mitarbeiter: Name oben automatisch eintragen (gesperrt). Der Chef kann frei tippen.
+      if (ok && e.data.role !== 'admin' && e.data.name) {
+        ['name-opening','name-closing'].forEach(function(id){
+          var el = document.getElementById(id);
+          if (!el) return;
+          el.value = e.data.name; el.readOnly = true;
+          el.dispatchEvent(new Event('input', {bubbles:true}));
+        });
+      }
       document.documentElement.style.overflow = ok ? '' : 'hidden';
     }
     if (e.data.type === 'piccoli-logout') location.reload();
