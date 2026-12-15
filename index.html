@@ -105,6 +105,9 @@
     padding:9px 10px 9px 12px; margin-bottom:6px; cursor:pointer;
   }
   .xitem .txt{font-size:13.5px; line-height:1.35;}
+  .xitem .xright{display:flex; align-items:center; gap:8px; flex:none;}
+  .xitem .qty{width:66px; padding:6px 4px; text-align:center; font:inherit; font-size:14px; color:var(--text,inherit);
+    background:var(--bg,#fff); border:1px solid var(--border); border-radius:8px;}
   .xbox{
     flex:0 0 26px; width:26px; height:26px; border-radius:8px; border:2px solid var(--border);
     display:flex; align-items:center; justify-content:center; font-size:14px; font-weight:800; color:var(--border);
@@ -404,6 +407,7 @@ function slugItem(catIdx, name){
 }
 
 const einkaufState = {};
+const einkaufQty = {};   // nur Chef: Menge je Artikel (id -> Zahl als Text)
 
 // ---------- Status ----------
 const state = {
@@ -502,8 +506,22 @@ function renderEinkauf(){
       const row = document.createElement('div');
       row.className = 'xitem' + (einkaufState[id] ? ' marked' : '');
       row.dataset.id = id;
-      row.innerHTML = `<div class="txt">${name}</div><div class="xbox">✕</div>`;
+      const qtyHtml = window.piccoliIsAdmin
+        ? `<input class="qty" type="number" inputmode="numeric" min="0" step="1" placeholder="Menge" aria-label="Menge ${name}" value="${einkaufQty[id] || ''}">`
+        : '';
+      row.innerHTML = `<div class="txt">${name}</div><div class="xright">${qtyHtml}<div class="xbox">✕</div></div>`;
       row.addEventListener('click', () => toggleEinkauf(id, row));
+      const q = row.querySelector('.qty');
+      if (q){
+        q.addEventListener('click', (ev) => ev.stopPropagation());
+        q.addEventListener('input', () => {
+          const v = q.value.trim();
+          if (v && Number(v) > 0){ einkaufQty[id] = v; einkaufState[id] = true; }
+          else { delete einkaufQty[id]; }
+          row.classList.toggle('marked', !!einkaufState[id]);
+          updateEinkaufCount(); saveLocal(); refreshSendLink();
+        });
+      }
       secEl.appendChild(row);
     });
     host.appendChild(secEl);
@@ -513,6 +531,10 @@ function renderEinkauf(){
 
 function toggleEinkauf(id, row){
   einkaufState[id] = !einkaufState[id];
+  if (!einkaufState[id]){
+    delete einkaufQty[id];
+    const q = row.querySelector('.qty'); if (q) q.value = '';
+  }
   row.classList.toggle('marked', !!einkaufState[id]);
   updateEinkaufCount();
   saveLocal();
@@ -540,6 +562,7 @@ function saveLocal(){
   try{
     localStorage.setItem('piccoli_checklist_state', JSON.stringify(state));
     localStorage.setItem('piccoli_einkauf_state', JSON.stringify(einkaufState));
+    localStorage.setItem('piccoli_einkauf_qty', JSON.stringify(einkaufQty));
     localStorage.setItem('piccoli_checklist_name_opening', document.getElementById('name-opening').value);
     localStorage.setItem('piccoli_checklist_name_closing', document.getElementById('name-closing').value);
   }catch(e){}
@@ -554,6 +577,8 @@ function loadLocal(){
     }
     const rawE = localStorage.getItem('piccoli_einkauf_state');
     if (rawE) Object.assign(einkaufState, JSON.parse(rawE));
+    const rawQ = localStorage.getItem('piccoli_einkauf_qty');
+    if (rawQ) Object.assign(einkaufQty, JSON.parse(rawQ));
     const no = localStorage.getItem('piccoli_checklist_name_opening');
     const nc = localStorage.getItem('piccoli_checklist_name_closing');
     if (no) document.getElementById('name-opening').value = no;
@@ -592,6 +617,7 @@ function toast(msg){
 document.getElementById('resetBtn').addEventListener('click', () => {
   if (currentTab === 'einkauf'){
     Object.keys(einkaufState).forEach(k => einkaufState[k] = false);
+    Object.keys(einkaufQty).forEach(k => delete einkaufQty[k]);
     renderEinkauf();
     saveLocal();
     refreshSendLink();
@@ -650,7 +676,10 @@ function refreshSendLink(){
         if (secMarked.length){
           lines.push('');
           lines.push(`${sec.title}:`);
-          secMarked.forEach(n => lines.push('• ' + n));
+          secMarked.forEach(n => {
+            const qv = einkaufQty[slugItem(catIdx, n)];
+            lines.push('• ' + n + (qv ? ' – ' + qv + ' Stk.' : ''));
+          });
         }
       });
     }
@@ -813,6 +842,9 @@ refreshSendLink();
     if (e.data.type === 'piccoli-gate') {
       var ok = !!e.data.ok;
       ov.style.display = ok ? 'none' : 'flex';
+      // Chef: Mengenfelder in der Einkaufsliste
+      var adm = ok && e.data.role === 'admin';
+      if (adm !== !!window.piccoliIsAdmin) { window.piccoliIsAdmin = adm; if (typeof renderEinkauf === 'function') renderEinkauf(); }
       // Mitarbeiter: Name oben automatisch eintragen (gesperrt). Der Chef kann frei tippen.
       if (ok && e.data.role !== 'admin' && e.data.name) {
         ['name-opening','name-closing'].forEach(function(id){
